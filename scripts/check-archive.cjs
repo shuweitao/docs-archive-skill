@@ -61,7 +61,7 @@ for (const file of targets) {
     const left = PLACEHOLDERS.filter((p) => prose.includes(p))
     if (left.length) fails.push(`存在未替换的模板占位符：${left.join('、')}`)
     if (info.at.getTime() - Date.now() > FUTURE_TOLERANCE) fails.push(`时间戳晚于当前时间：${info.stamp}`)
-    if (stat.mtimeMs - info.at.getTime() > MTIME_DRIFT) warns.push('时间戳比文件修改时间早 2 天以上，疑似手改名')
+    if (stat.mtimeMs - info.at.getTime() > MTIME_DRIFT) warns.push(`时间戳比文件修改时间早 ${MTIME_DRIFT / 86400000} 天以上，疑似手改名`)
   }
 
   if (fails.length) results.push({ level: 'FAIL', file: base, msg: fails.join('；') })
