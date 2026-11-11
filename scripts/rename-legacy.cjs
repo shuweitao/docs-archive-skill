@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+'use strict'
+const fs = require('fs')
+const path = require('path')
+const { execSync } = require('child_process')
+const lib = require('./lib.cjs')
+
+// 旧名 -> 新名三段。旧名无法自动断句，故默认空表，用 --json 传入映射：
+// {
+//   "20250101120000-用户中心-登录态续期.md": { "type": "对接", "module": "用户中心", "topic": "登录态续期" }
+// }
+const BUILTIN = {}
+
+function parseArgs(argv) {
+  const out = { _: [] }
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    if (!a.startsWith('--')) { out._.push(a); continue }
+    const key = a.slice(2)
+    const next = argv[i + 1]
+    if (next === undefined || next.startsWith('--')) out[key] = true
+    else { out[key] = next; i++ }
+  }
+  return out
+}
+
+const args = parseArgs(process.argv.slice(2))
+const dir = path.resolve(String(args.dir || path.join(process.cwd(), 'docs')))
+const dryRun = Boolean(args['dry-run'])
+try { lib.assertDir(dir) } catch (e) { console.error(`✗ ${e.message}`); process.exit(1) }
+
+let mapping = { ...BUILTIN }
+if (args.json) {
+  const extra = JSON.parse(fs.readFileSync(path.resolve(String(args.json)), 'utf8'))
+  mapping = { ...mapping, ...extra }
+}
+
+const legacyFiles = fs.readdirSync(dir).filter((f) => lib.LEGACY_RE.test(f))
+if (!legacyFiles.length) {
+  console.log('没有需要迁移的旧命名文件')
+  process.exit(0)
+}
+
+const pairs = []
+const unknown = []
+for (const base of legacyFiles) {
+  const stamp = `${base.slice(0, 8)}-${base.slice(8, 14)}`
+  const meta = mapping[base]
+  if (!meta) { unknown.push(base); continue }
+  const target = lib.buildName({ stamp, seq: '', ...meta })
+  const errors = []
+  lib.checkSegment('module', meta.module, 2, 12, errors)
+  lib.checkSegment('topic', meta.topic, 2, 40, errors)
+  if (!lib.TYPES.includes(meta.type)) errors.push(`类型非法：${meta.type}`)
+  if (errors.length) { console.error(`✗ ${base}\n  ${errors.join('；')}`); process.exitCode = 1; continue }
+  pairs.push({ from: base, to: target })
+}
+
+for (const p of pairs) console.log(`${dryRun ? '[dry-run] ' : ''}${p.from}\n        -> ${p.to}`)
+for (const base of unknown) console.warn(`! 无映射，跳过：${base}（用 --json 指定 type/module/topic）`)
+
+if (unknown.length && !args['skip-unknown']) {
+  console.error(`\n✗ ${unknown.length} 个文件缺少映射，未做任何改动。补 --json 后重试，或加 --skip-unknown 忽略。`)
+  process.exit(1)
+}
+if (dryRun || !pairs.length) process.exit(process.exitCode || 0)
+
+let moved = 0
+for (const p of pairs) {
+  const from = path.join(dir, p.from)
+  const to = path.join(dir, p.to)
+  if (fs.existsSync(to)) { console.error(`✗ 目标已存在，跳过：${p.to}`); process.exitCode = 1; continue }
+  try {
+    execSync(`git mv "${p.from}" "${p.to}"`, { cwd: dir, stdio: 'ignore' })
+  } catch (e) {
+    fs.renameSync(from, to) // 未纳入 git 或非仓库时回退
+  }
+  moved++
+}
+
+const legacyMap = lib.readLegacyMap(dir)
+for (const p of pairs) legacyMap.set(p.to, p.from)
+const total = lib.writeIndex(dir, legacyMap)
+console.log(`\n✓ 已迁移 ${moved} 篇，索引已更新（共 ${total} 篇）：${lib.indexPath(dir)}`)
+process.exit(process.exitCode || 0)
