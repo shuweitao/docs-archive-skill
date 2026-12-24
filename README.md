@@ -8,7 +8,7 @@ Turn AI coding sessions into a searchable, time-ordered docs tree.
 
 ```bash
 node scripts/new-archive.cjs --type 对接 --module 用户中心 --topic 登录态续期接口
-# docs/20261111-145503_对接_用户中心_登录态续期接口.md
+# docs/2026-11/20261111-145503_对接_用户中心_登录态续期接口.md
 ```
 
 ## 为什么
@@ -28,8 +28,8 @@ AI 会话产出的方案、接口对接、排查结论大多是「一次性文�
 ## 命名规则
 
 ```
-docs/20261111-113034_对接_用户中心_登录态续期接口.md
-     └─ 定长 16 字 ─┘ └类型┘ └─模块─┘ └─── 主题 ───┘
+docs/YYYY-MM/YYYYMMDD-HHMMSS_类型_模块_主题.md
+     └ 月份目录 ┘└─ 定长 16 字 ─┘ └类型┘ └─模块─┘ └─── 主题 ───┘
 ```
 
 正则：
@@ -40,6 +40,7 @@ docs/20261111-113034_对接_用户中心_登录态续期接口.md
 
 | 段 | 规则 |
 | --- | --- |
+| 月份目录 | `YYYY-MM`，取归档时间戳的年月，脚本自动创建；`check-archive` 校验文件所在月份与时间戳一致 |
 | 时间 | 本地时区，`YYYYMMDD-HHMMSS`，**定长 16 字符**，保证字典序 = 时间序 |
 | 类型 | 固定 6 类，2 字：`需求` `方案` `对接` `改造` `排查` `复盘` |
 | 模块 | 2–12 字，业务模块短名 |
@@ -74,14 +75,14 @@ git clone https://github.com/shuweitao/docs-archive-skill ~/.codebuddy/skills/do
 git clone https://github.com/shuweitao/docs-archive-skill ~/.local/share/docs-archive
 cd <your-project>
 
-# 生成骨架，默认写入 ./docs/
+# 生成骨架，默认写入 ./docs/YYYY-MM/
 node ~/.local/share/docs-archive/scripts/new-archive.cjs \
   --type 对接 --module 用户中心 --topic 登录态续期接口
-# docs/20261111-145503_对接_用户中心_登录态续期接口.md
+# docs/2026-11/20261111-145503_对接_用户中心_登录态续期接口.md
 
 # 补全正文后校验
 node ~/.local/share/docs-archive/scripts/check-archive.cjs \
-  docs/20261111-145503_对接_用户中心_登录态续期接口.md
+  docs/2026-11/20261111-145503_对接_用户中心_登录态续期接口.md
 ```
 
 零依赖，不用 `npm install`，不需要 `package.json`。
@@ -95,28 +96,35 @@ node ~/.local/share/docs-archive/scripts/check-archive.cjs \
 ```bash
 node scripts/new-archive.cjs --type <类型> --module <模块> --topic <主题> \
   [--dir docs] [--title "自定义标题"] [--dry-run] [--force --i-know]
+node scripts/new-archive.cjs --append [文件名|月份/文件名|模块名] --type <类型> --module <模块> --topic <主题>
+node scripts/new-archive.cjs --new --type <类型> --module <模块> --topic <主题>
 ```
 
 | 参数 | 说明 |
 | --- | --- |
 | `--type` | 必填，6 类枚举之一，非法值直接退出 |
 | `--module` / `--topic` | 必填，长度与字符集校验 |
-| `--dir` | 输出目录，默认 `docs/`；**目录不存在时报错，不静默创建** |
+| `--dir` | 输出目录，默认从当前目录向上自动定位 `docs/`；**目录不存在时报错，不静默创建** |
 | `--title` | 覆盖一级标题，默认 `<模块>：<主题>` |
 | `--dry-run` | 只打印将创建的路径，不落盘 |
 | `--force --i-know` | 允许覆盖同名文件，必须两个参数同时给 |
+| `--append [值]` | 不新建文件，在已有文档追加「变更记录」；不带值时自动取同模块最新一篇，也可传 `月份/文件名`、文件名或模块名 |
+| `--new` | 近 14 天同模块已有归档时仍强制新建 |
 
-同秒冲突自动追加 `-02` 序号，默认永不覆盖；生成后自动向 `docs/INDEX.md` 追加索引行。
+同秒冲突自动追加 `-02` 序号，默认永不覆盖；生成后自动更新 `docs/INDEX.md`。
+
+**去重合并**：新建前会检查近 14 天同模块归档，命中时默认拒绝新建并列出候选文件，提示改用 `--append`（同一需求的零碎小改应追加而非新建；确属独立新需求再加 `--new`）。
 
 ### check-archive.cjs
 
 ```bash
-node scripts/check-archive.cjs                    # 校验 ./docs 下全部
+node scripts/check-archive.cjs                    # 校验 ./docs 下全部（含月份子目录）
 node scripts/check-archive.cjs docs/xxx.md        # 指定文件
 node scripts/check-archive.cjs --dir some/docs    # 指定目录
+node scripts/check-archive.cjs --fix              # 索引与归档不一致时自动刷新 INDEX.md
 ```
 
-逐文件输出 `PASS` / `FAIL` / `WARN` / `SKIP`，并额外校验「文件名字典序 = 时间顺序」。有 FAIL 时退出码为 1，适合挂进 CI 或 pre-commit。
+逐文件输出 `PASS` / `FAIL` / `WARN` / `SKIP`，并额外校验「文件名字典序 = 时间顺序」与「INDEX.md 与归档一致」。有 FAIL 时退出码为 1，适合挂进 CI 或 pre-commit。
 
 | 检查项 | 级别 |
 | --- | --- |
@@ -128,8 +136,20 @@ node scripts/check-archive.cjs --dir some/docs    # 指定目录
 | 含「验证」章节 | FAIL |
 | 无未替换的 `{{TITLE}}` 类占位符 | FAIL |
 | 时间戳不晚于当前时间 | FAIL |
+| 文件所在 `YYYY-MM/` 与时间戳月份一致 | FAIL |
 | 时间戳早于文件 mtime 30 天以上（疑似手改名） | WARN |
 | 目录内字典序 = 时间序 | FAIL |
+| `INDEX.md` 与当前归档一致（`--fix` 可刷新） | FAIL |
+
+### list-archives.cjs
+
+```bash
+node scripts/list-archives.cjs                          # 全部（时间倒序）
+node scripts/list-archives.cjs --module 干部花名册       # 按模块
+node scripts/list-archives.cjs --month 2026-11 --type 改造
+node scripts/list-archives.cjs --keyword 登录 --limit 5
+node scripts/list-archives.cjs --write-index            # 同时刷新 INDEX.md
+```
 
 ### rename-legacy.cjs
 
@@ -142,6 +162,7 @@ node scripts/rename-legacy.cjs --json mapping.json
 把旧格式 `YYYYMMDDHHMMSS-模块-主题.md` 迁移到新命名：
 
 - 只重排字段，**保留原时间戳**，因此排序不变
+- 按时间戳年月放入 `YYYY-MM/` 子目录
 - 已纳入 git 时用 `git mv`，否则回退 `fs.renameSync`
 - 旧名无法自动断句，用 `--json` 补映射：
 
@@ -163,9 +184,9 @@ node scripts/rename-legacy.cjs --json mapping.json
 
 1. 判断本次会话是否有可复述的结论与具体改动，没有就拒绝归档，不生成空骨架
 2. 选定类型与模块
-3. `new-archive.cjs` 生成文件
+3. `new-archive.cjs` 生成文件（同模块近 14 天已有归档时用 `--append`）或 `list-archives.cjs` 查已有文档
 4. 按 `assets/archive-template.md` 补全正文
-5. `check-archive.cjs` 校验，直到 0 失败
+5. `check-archive.cjs` 校验，直到 0 失败（索引不一致用 `--fix`）
 6. 发现旧命名时用 `rename-legacy.cjs` 迁移
 7. 汇报绝对路径 + 一句话摘要，不主动 `git add`
 
@@ -198,6 +219,8 @@ node scripts/rename-legacy.cjs --json mapping.json
 - **时间戳定长**：`20261111-113034` 固定 16 字符，任何区域设置下字典序都等于时间序；14 位连写既不可读也没有额外好处。
 - **占位符只认模板的 6 个**：早期用 `{{\S+}}` 匹配，会把文档正文里的 Vue 插值 `{{ item.tagName }}` 误判为未替换。
 - **mtime 偏差阈值放到 30 天**：文档持续迭代时 mtime 必然比时间戳新，阈值太小会天天告警。
+- **按月份分子目录存放**：归档先按 `YYYY-MM/` 分目录，解决文件一多难翻的问题；月份取自文件名时间戳，`check-archive` 校验两者一致。
+- **同模块近期查重 + `--append`**：同一需求的零碎小改默认拒绝新建，改为向已有文档追加「变更记录」，避免一天产出四五篇碎片文档。
 
 ## 目录结构
 
@@ -206,13 +229,14 @@ docs-archive/
 ├── SKILL.md                       技能入口：触发条件 + 7 步工作流
 ├── README.md
 ├── scripts/
-│   ├── lib.cjs                    命名解析、本地时间戳、INDEX 读写（共用）
-│   ├── new-archive.cjs            生成文件名与骨架
-│   ├── check-archive.cjs          命名 / 章节 / 排序 / 时间合理性校验
+│   ├── lib.cjs                    命名解析、本地时间戳、月份目录扫描、INDEX 读写（共用）
+│   ├── new-archive.cjs            生成文件名与骨架；--append 追加变更记录
+│   ├── check-archive.cjs          命名 / 章节 / 排序 / 时间合理性 / 月份目录 / 索引一致性校验
+│   ├── list-archives.cjs          按模块、月份、类型、关键词检索归档
 │   └── rename-legacy.cjs          旧命名批量迁移
 ├── references/
 │   ├── naming-conventions.md      命名规则、类型判别、反例
-│   └── doc-structure.md           章节骨架与写作要求
+│   └── doc-structure.md           章节骨架与写作要求
 └── assets/
     └── archive-template.md        新建文档模板
 ```

@@ -25,7 +25,7 @@ function parseArgs(argv) {
 }
 
 const args = parseArgs(process.argv.slice(2))
-const dir = path.resolve(String(args.dir || path.join(process.cwd(), 'docs')))
+const dir = lib.resolveDir(args.dir)
 const dryRun = Boolean(args['dry-run'])
 try { lib.assertDir(dir) } catch (e) { console.error(`✗ ${e.message}`); process.exit(1) }
 
@@ -53,7 +53,8 @@ for (const base of legacyFiles) {
   lib.checkSegment('topic', meta.topic, 2, 40, errors)
   if (!lib.TYPES.includes(meta.type)) errors.push(`类型非法：${meta.type}`)
   if (errors.length) { console.error(`✗ ${base}\n  ${errors.join('；')}`); process.exitCode = 1; continue }
-  pairs.push({ from: base, to: target })
+  // 迁移后按时间戳月份放入 YYYY-MM 子目录
+  pairs.push({ from: base, to: `${stamp.slice(0, 4)}-${stamp.slice(4, 6)}/${target}` })
 }
 
 for (const p of pairs) console.log(`${dryRun ? '[dry-run] ' : ''}${p.from}\n        -> ${p.to}`)
@@ -70,6 +71,7 @@ for (const p of pairs) {
   const from = path.join(dir, p.from)
   const to = path.join(dir, p.to)
   if (fs.existsSync(to)) { console.error(`✗ 目标已存在，跳过：${p.to}`); process.exitCode = 1; continue }
+  fs.mkdirSync(path.dirname(to), { recursive: true })
   try {
     execSync(`git mv "${p.from}" "${p.to}"`, { cwd: dir, stdio: 'ignore' })
   } catch (e) {

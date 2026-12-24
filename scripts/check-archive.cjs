@@ -18,7 +18,7 @@ function parseArgs(argv) {
 }
 
 const args = parseArgs(process.argv.slice(2))
-const dir = path.resolve(String(args.dir || path.join(process.cwd(), 'docs')))
+const dir = lib.resolveDir(args.dir)
 const explicit = args._.map((f) => path.resolve(f))
 const FUTURE_TOLERANCE = 5 * 60 * 1000
 const MTIME_DRIFT = 30 * 24 * 60 * 60 * 1000
@@ -29,7 +29,16 @@ let targets = []
 if (explicit.length) targets = explicit
 else {
   try { lib.assertDir(dir) } catch (e) { console.error(`✗ ${e.message}`); process.exit(1) }
-  targets = fs.readdirSync(dir).filter((f) => f.toLowerCase().endsWith('.md')).map((f) => path.join(dir, f))
+  targets = []
+  for (const name of fs.readdirSync(dir)) {
+    const full = path.join(dir, name)
+    const stat = fs.statSync(full)
+    if (stat.isDirectory() && lib.MONTH_RE.test(name)) {
+      targets.push(...fs.readdirSync(full).filter((f) => f.toLowerCase().endsWith('.md')).map((f) => path.join(full, f)))
+    } else if (stat.isFile() && name.toLowerCase().endsWith('.md')) {
+      targets.push(full)
+    }
+  }
 }
 
 const results = []
@@ -62,6 +71,11 @@ for (const file of targets) {
     if (left.length) fails.push(`存在未替换的模板占位符：${left.join('、')}`)
     if (info.at.getTime() - Date.now() > FUTURE_TOLERANCE) fails.push(`时间戳晚于当前时间：${info.stamp}`)
     if (stat.mtimeMs - info.at.getTime() > MTIME_DRIFT) warns.push(`时间戳比文件修改时间早 ${MTIME_DRIFT / 86400000} 天以上，疑似手改名`)
+    // 月份目录一致性：文件应位于与其时间戳一致的 YYYY-MM 子目录（根目录遗留不报错）
+    const parent = path.basename(path.dirname(file))
+    if (lib.MONTH_RE.test(parent) && parent !== info.month) {
+      fails.push(`月份目录不一致：位于 ${parent}/，时间戳属于 ${info.month}/`)
+    }
   }
 
   if (fails.length) results.push({ level: 'FAIL', file: base, msg: fails.join('；') })
@@ -81,6 +95,22 @@ for (let i = 1; i < archives.length; i++) {
 const seqDup = archives.filter((a) => a.seq).map((a) => a.base)
 if (seqDup.length) results.push({ level: 'WARN', file: '-', msg: `存在同秒序号文件：${seqDup.join('、')}（正常，说明同秒内多次归档）` })
 if (archives.length) results.push({ level: orderOk ? 'PASS' : 'FAIL', file: '-', msg: `文件名字典序 = 时间顺序（${archives.length} 篇）` })
+
+// 索引是否与当前归档一致；--fix 时自动刷新 INDEX.md
+if (!explicit.length) {
+  const expected = lib.buildIndexContent(dir, lib.readLegacyMap(dir))
+  const actual = fs.existsSync(lib.indexPath(dir)) ? fs.readFileSync(lib.indexPath(dir), 'utf8') : ''
+  if (expected !== actual) {
+    if (args.fix) {
+      lib.writeIndex(dir, lib.readLegacyMap(dir))
+      results.push({ level: 'PASS', file: '-', msg: 'INDEX.md 已刷新' })
+    } else {
+      results.push({ level: 'FAIL', file: 'INDEX.md', msg: '索引与归档不一致，跑 check-archive.cjs --fix 或 list-archives.cjs --write-index 刷新' })
+    }
+  } else {
+    results.push({ level: 'PASS', file: 'INDEX.md', msg: '索引与归档一致' })
+  }
+}
 
 for (const r of results) console.log(`${r.level.padEnd(4)} ${r.file}  ${r.msg}`)
 

@@ -7,6 +7,7 @@ const TYPES = ['需求', '方案', '对接', '改造', '排查', '复盘']
 const NAME_RE = /^(\d{8})-(\d{6})(?:-(\d{2}))?_(需求|方案|对接|改造|排查|复盘)_([^_]{2,12})_([^_]{2,40})\.md$/
 const LEGACY_RE = /^(\d{14})-(.+)\.md$/
 const ILLEGAL_RE = /[\s_/\\:#*?"<>|（）【】]/
+const MONTH_RE = /^\d{4}-\d{2}$/
 const pad = (n) => String(n).padStart(2, '0')
 
 // 本地时区；禁用 toISOString()（UTC 会偏移 8 小时，破坏时间顺序）
@@ -23,6 +24,7 @@ function parseName(file) {
   return {
     base, date, time, seq: seq || '', type, module, topic,
     stamp: `${date}-${time}`,
+    month: `${date.slice(0, 4)}-${date.slice(4, 6)}`,
     at: new Date(+date.slice(0, 4), +date.slice(4, 6) - 1, +date.slice(6, 8),
       +time.slice(0, 2), +time.slice(2, 4), +time.slice(4, 6))
   }
@@ -49,15 +51,49 @@ function assertDir(dir) {
   }
 }
 
+// 归档按月份子目录（docs/YYYY-MM/）存放，同时兼容根目录遗留文件
 function listArchives(dir) {
-  return fs.readdirSync(dir)
-    .filter((f) => f.toLowerCase().endsWith('.md'))
-    .map((f) => ({ file: f, info: parseName(f) }))
-    .filter((it) => it.info)
-    .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
+  const entries = []
+  for (const name of fs.readdirSync(dir)) {
+    const full = path.join(dir, name)
+    const stat = fs.statSync(full)
+    if (stat.isDirectory() && MONTH_RE.test(name)) {
+      for (const f of fs.readdirSync(full)) {
+        if (!f.toLowerCase().endsWith('.md')) continue
+        const info = parseName(f)
+        if (info) entries.push({ file: f, rel: `${name}/${f}`, info })
+      }
+    } else if (stat.isFile() && name.toLowerCase().endsWith('.md')) {
+      const info = parseName(name)
+      if (info) entries.push({ file: name, rel: name, info })
+    }
+  }
+  return entries.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
 }
 
 const indexPath = (dir) => path.join(dir, 'INDEX.md')
+
+// 默认从当前目录向上找 docs/，避免在子目录里跑脚本时找不到归档目录
+function resolveDir(raw) {
+  if (raw) return path.resolve(String(raw))
+  let cur = path.resolve(process.cwd())
+  while (true) {
+    const cand = path.join(cur, 'docs')
+    if (fs.existsSync(cand) && fs.statSync(cand).isDirectory()) return cand
+    const parent = path.dirname(cur)
+    if (parent === cur) break
+    cur = parent
+  }
+  return path.join(path.resolve(process.cwd()), 'docs')
+}
+
+// 同模块近期已有归档：用于归档前查重，命中应追加到已有文档而不是新建
+function findSameModule(dir, moduleName, days = 14, now = new Date()) {
+  const cutoff = now.getTime() - days * 24 * 60 * 60 * 1000
+  return listArchives(dir)
+    .filter(({ info }) => info.module === moduleName && info.at.getTime() >= cutoff)
+    .reverse()
+}
 
 // 从已有 INDEX.md 恢复「文件名 -> 原文件名」，避免刷新索引丢失迁移记录
 function readLegacyMap(dir) {
@@ -74,27 +110,32 @@ function readLegacyMap(dir) {
   return map
 }
 
-function writeIndex(dir, legacyMap = new Map()) {
-  const rows = listArchives(dir).reverse().map(({ file, info }) => {
+function buildIndexContent(dir, legacyMap = new Map()) {
+  const rows = listArchives(dir).reverse().map(({ file, rel, info }) => {
     const day = `${info.date.slice(0, 4)}-${info.date.slice(4, 6)}-${info.date.slice(6, 8)}`
     const hm = `${info.time.slice(0, 2)}:${info.time.slice(2, 4)}`
-    return `| ${day} ${hm} | ${info.type} | ${info.module} | ${info.topic} | [${file}](./${file}) | ${legacyMap.get(file) || '-'} |`
+    return `| ${day} ${hm} | ${info.type} | ${info.module} | ${info.topic} | [${file}](./${rel}) | ${legacyMap.get(file) || '-'} |`
   })
-  const content = [
+  return [
     '# 文档归档索引',
     '',
-    '> 由 `docs-archive` 维护，按时间倒序。命名统一为 `YYYYMMDD-HHMMSS_类型_模块_主题.md`。',
+    '> 由 `docs-archive` 维护，按时间倒序。按月份存放于 `YYYY-MM/` 子目录，命名统一为 `YYYYMMDD-HHMMSS_类型_模块_主题.md`。',
     '',
     '| 时间 | 类型 | 模块 | 主题 | 文件 | 原文件名 |',
     '| --- | --- | --- | --- | --- | --- |',
     ...rows,
     ''
   ].join('\n')
+}
+
+function writeIndex(dir, legacyMap = new Map()) {
+  const content = buildIndexContent(dir, legacyMap)
   fs.writeFileSync(indexPath(dir), content, 'utf8')
-  return rows.length
+  return content.split('\n').filter((l) => l.startsWith('| 20')).length
 }
 
 module.exports = {
-  TYPES, NAME_RE, LEGACY_RE, ILLEGAL_RE, nowStamp, parseName, buildName,
-  checkSegment, assertDir, listArchives, indexPath, readLegacyMap, writeIndex
+  TYPES, NAME_RE, LEGACY_RE, ILLEGAL_RE, MONTH_RE, nowStamp, parseName, buildName,
+  checkSegment, assertDir, listArchives, indexPath, findSameModule, readLegacyMap,
+  buildIndexContent, writeIndex, resolveDir
 }
