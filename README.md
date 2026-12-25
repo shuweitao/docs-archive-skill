@@ -7,8 +7,8 @@ Turn AI coding sessions into a searchable, time-ordered docs tree.
 零依赖，只需 Node.js ≥ 16。
 
 ```bash
-node scripts/new-archive.cjs --type 对接 --module 用户中心 --topic 登录态续期接口
-# docs/2026-11/2026-11-11_14:55:03_对接_用户中心_登录态续期接口.md
+node scripts/new-archive.cjs --type 对接 --module 登录 --topic 登录态续期
+# docs/2026-11/2026-11-11_14:55:03_对接_登录_登录态续期.md
 ```
 
 ## 为什么
@@ -19,9 +19,9 @@ AI 会话产出的方案、接口对接、排查结论大多是「一次性文�
 
 | 命名 | 问题 |
 | --- | --- |
-| `20261111113034-用户中心-前后端对齐.md` | 14 位时间戳不可读，看不出文档类型，模块与主题黏在一起 |
+| `20261111113034-登录-前后端对齐.md` | 14 位时间戳不可读，看不出文档类型，模块与主题黏在一起 |
 | `接口修改记录.md` | 没有时间、没有模块，`ls` 出来一片混乱 |
-| `docs/2026-11-11_用户中心修改.md` | 定长不一致导致排序错乱，`修改` 是空词 |
+| `docs/2026-11-11_登录修改.md` | 定长不一致导致排序错乱，`修改` 是空词 |
 
 `docs-archive` 用一个固定格式解决三件事：**排序**（字典序 = 时间序）、**辨识**（不看内容就知道是什么）、**校验**（脚本兜住手写错误）。
 
@@ -79,12 +79,12 @@ cd <your-project>
 
 # 生成骨架，默认写入 ./docs/YYYY-MM/
 node ~/.local/share/docs-archive/scripts/new-archive.cjs \
-  --type 对接 --module 用户中心 --topic 登录态续期接口
-# docs/2026-11/2026-11-11_14:55:03_对接_用户中心_登录态续期接口.md
+  --type 对接 --module 登录 --topic 登录态续期
+# docs/2026-11/2026-11-11_14:55:03_对接_登录_登录态续期.md
 
 # 补全正文后校验
 node ~/.local/share/docs-archive/scripts/check-archive.cjs \
-  docs/2026-11/2026-11-11_14:55:03_对接_用户中心_登录态续期接口.md
+  docs/2026-11/2026-11-11_14:55:03_对接_登录_登录态续期.md
 ```
 
 零依赖，不用 `npm install`，不需要 `package.json`。
@@ -147,7 +147,7 @@ node scripts/check-archive.cjs --fix              # 索引与归档不一致时�
 
 ```bash
 node scripts/list-archives.cjs                          # 全部（时间倒序）
-node scripts/list-archives.cjs --module 干部花名册       # 按模块
+node scripts/list-archives.cjs --module 登录            # 按模块
 node scripts/list-archives.cjs --month 2026-11 --type 改造
 node scripts/list-archives.cjs --keyword 登录 --limit 5
 node scripts/list-archives.cjs --write-index            # 同时刷新 INDEX.md
@@ -170,9 +170,9 @@ node scripts/rename-legacy.cjs --json mapping.json
 
 ```json
 {
-  "20250101120000-用户中心-登录态续期.md": {
+  "20250101120000-登录-登录态续期.md": {
     "type": "对接",
-    "module": "用户中心",
+    "module": "登录",
     "topic": "登录态续期"
   }
 }

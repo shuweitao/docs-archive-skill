@@ -36,7 +36,7 @@ if (!fs.existsSync(templatePath)) errors.push(`模板缺失：${templatePath}`)
 
 if (errors.length) {
   errors.forEach((e) => console.error(`✗ ${e}`))
-  console.error('\n用法：node scripts/new-archive.cjs --type 对接 --module 用户中心 --topic 登录态续期接口 [--dir docs] [--dry-run] [--append 已有文件名] [--new]')
+  console.error('\n用法：node scripts/new-archive.cjs --type 对接 --module 登录 --topic 登录态续期 [--dir docs] [--dry-run] [--append 已有文件名] [--new]')
   process.exit(1)
 }
 

@@ -23,12 +23,12 @@ description: 将会话产出的需求、方案、接口对接与页面改造记�
 
 ### 2. 选定类型与模块
 
-类型只能取 `需求 | 方案 | 对接 | 改造 | 排查 | 复盘`，判别标准见 `references/naming-conventions.md`。模块用业务短名（如「用户中心」），主题写具体改动点（如「登录态续期接口」），禁止「记录」「修改」「相关」。
+类型只能取 `需求 | 方案 | 对接 | 改造 | 排查 | 复盘`，判别标准见 `references/naming-conventions.md`。模块用业务短名（如「登录」），主题写具体改动点（如「续期逻辑」），禁止「记录」「修改」「相关」。
 
 ### 3. 生成文件
 
 ```bash
-node {baseDir}/scripts/new-archive.cjs --type 对接 --module 用户中心 --topic 登录态续期接口
+node {baseDir}/scripts/new-archive.cjs --type 对接 --module 登录 --topic 登录态续期
 ```
 
 - 默认写入当前项目 `docs/YYYY-MM/`（按归档时间所在月份建子目录，不存在自动创建）；脚本会从当前目录向上自动定位 `docs/`，也可用 `--dir` 显式指定
@@ -40,7 +40,7 @@ node {baseDir}/scripts/new-archive.cjs --type 对接 --module 用户中心 --top
 
 ```bash
 node {baseDir}/scripts/list-archives.cjs                          # 全部（时间倒序）
-node {baseDir}/scripts/list-archives.cjs --module 干部花名册       # 按模块
+node {baseDir}/scripts/list-archives.cjs --module 登录            # 按模块
 node {baseDir}/scripts/list-archives.cjs --month 2026-11 --type 改造
 node {baseDir}/scripts/list-archives.cjs --keyword 登录 --limit 5
 node {baseDir}/scripts/list-archives.cjs --write-index            # 同时刷新 INDEX.md
