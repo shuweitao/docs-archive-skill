@@ -46,7 +46,7 @@ for (const name of fs.readdirSync(dir)) {
     candidates.push({ base: name, from: name })
   }
 }
-const legacyFiles = candidates.filter(({ base }) => lib.LEGACY_RE.test(base) || lib.PREV_RE.test(base))
+const legacyFiles = candidates.filter(({ base }) => lib.LEGACY_RE.test(base) || lib.PREV_RE.test(base) || lib.COLON_RE.test(base))
 if (!legacyFiles.length) {
   console.log('没有需要迁移的旧命名文件')
   process.exit(0)
@@ -55,7 +55,7 @@ if (!legacyFiles.length) {
 const pairs = []
 const unknown = []
 for (const { base, from } of legacyFiles) {
-  // 上一版命名（YYYYMMDD-HHMMSS）可直接转换，无需映射
+  // 上一版命名（YYYYMMDD-HHMMSS、YYYY-MM-DD_HH:MM:SS）可直接转换，无需映射
   const prev = lib.convertPrevName(base)
   if (prev) {
     const target = lib.buildName({ ...prev })
@@ -66,7 +66,7 @@ for (const { base, from } of legacyFiles) {
   const time = base.slice(0, 14)
   const meta = mapping[base]
   if (!meta) { unknown.push(base); continue }
-  const stamp = `${time.slice(0, 4)}-${time.slice(4, 6)}-${time.slice(6, 8)}_${time.slice(8, 10)}:${time.slice(10, 12)}:${time.slice(12, 14)}`
+  const stamp = `${time.slice(0, 4)}-${time.slice(4, 6)}-${time.slice(6, 8)}_${time.slice(8, 10)}-${time.slice(10, 12)}-${time.slice(12, 14)}`
   const target = lib.buildName({ stamp, seq: '', ...meta })
   const errors = []
   lib.checkSegment('module', meta.module, 2, 12, errors)

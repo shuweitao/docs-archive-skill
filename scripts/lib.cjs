@@ -4,10 +4,11 @@ const path = require('path')
 
 // 固定 6 类，新增需同步改 references/naming-conventions.md
 const TYPES = ['需求', '方案', '对接', '改造', '排查', '复盘']
-// 2026-11-11_11:30:34_对接_登录_登录态续期.md（同秒冲突在 _ 前追加 -02）
-const NAME_RE = /^(\d{4})-(\d{2})-(\d{2})_(\d{2}):(\d{2}):(\d{2})(?:-(\d{2}))?_(需求|方案|对接|改造|排查|复盘)_([^_]{2,12})_([^_]{2,40})\.md$/
-// 上一版：20261111-113034_对接_登录_登录态续期.md（可直接转换，无需映射）
+// 2026-11-11_11-30-34_对接_登录_登录态续期.md（同秒冲突在 _ 前追加 -02）
+const NAME_RE = /^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})(?:-(\d{2}))?_(需求|方案|对接|改造|排查|复盘)_([^_]{2,12})_([^_]{2,40})\.md$/
+// 上一版（含冒号版）：2026-11-11_11:30:34_对接_登录_登录态续期.md / 20261111-113034_对接_登录_登录态续期.md
 const PREV_RE = /^(\d{8})-(\d{6})(?:-(\d{2}))?_(需求|方案|对接|改造|排查|复盘)_([^_]{2,12})_([^_]{2,40})\.md$/
+const COLON_RE = /^(\d{4})-(\d{2})-(\d{2})_(\d{2}):(\d{2}):(\d{2})(?:-(\d{2}))?_(需求|方案|对接|改造|排查|复盘)_([^_]{2,12})_([^_]{2,40})\.md$/
 // 更早的 14 位时间戳旧命名：20261111113034-登录-登录态续期.md（需 --json 映射）
 const LEGACY_RE = /^(\d{14})-(.+)\.md$/
 const ILLEGAL_RE = /[\s_/\\:#*?"<>|（）【】]/
@@ -17,7 +18,7 @@ const pad = (n) => String(n).padStart(2, '0')
 // 本地时区；禁用 toISOString()（UTC 会偏移 8 小时，破坏时间顺序）
 function nowStamp(d = new Date()) {
   const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  const time = `${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`
   return `${date}_${time}`
 }
 
@@ -27,10 +28,9 @@ function parseName(file) {
   if (!m) return null
   const [, y, mo, d, h, mi, s, seq, type, module, topic] = m
   const date = `${y}-${mo}-${d}`
-  const time = `${h}:${mi}:${s}`
   return {
-    base, date, time, seq: seq || '', type, module, topic,
-    stamp: `${date}_${time}`,
+    base, date, time: `${h}:${mi}:${s}`, seq: seq || '', type, module, topic,
+    stamp: `${date}_${h}-${mi}-${s}`,
     month: `${y}-${mo}`,
     at: new Date(+y, +mo - 1, +d, +h, +mi, +s)
   }
@@ -38,11 +38,17 @@ function parseName(file) {
 
 // 上一版文件名转新格式时间戳，返回 null 表示不匹配
 function convertPrevName(file) {
-  const m = PREV_RE.exec(path.basename(file))
+  const base = path.basename(file)
+  const colon = COLON_RE.exec(base)
+  if (colon) {
+    const [, y, mo, d, h, mi, s, seq, type, module, topic] = colon
+    return { stamp: `${y}-${mo}-${d}_${h}-${mi}-${s}`, seq: seq || '', type, module, topic }
+  }
+  const m = PREV_RE.exec(base)
   if (!m) return null
   const [, date, time, seq, type, module, topic] = m
   return {
-    stamp: `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}_${time.slice(0, 2)}:${time.slice(2, 4)}:${time.slice(4, 6)}`,
+    stamp: `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}_${time.slice(0, 2)}-${time.slice(2, 4)}-${time.slice(4, 6)}`,
     seq: seq || '', type, module, topic
   }
 }
@@ -135,7 +141,7 @@ function buildIndexContent(dir, legacyMap = new Map()) {
   return [
     '# 文档归档索引',
     '',
-    '> 由 `docs-archive` 维护，按时间倒序。按月份存放于 `YYYY-MM/` 子目录，命名统一为 `YYYY-MM-DD_HH:MM:SS_类型_模块_主题.md`。',
+    '> 由 `docs-archive` 维护，按时间倒序。按月份存放于 `YYYY-MM/` 子目录，命名统一为 `YYYY-MM-DD_HH-MM-SS_类型_模块_主题.md`。',
     '',
     '| 时间 | 类型 | 模块 | 主题 | 文件 | 原文件名 |',
     '| --- | --- | --- | --- | --- | --- |',
@@ -151,7 +157,7 @@ function writeIndex(dir, legacyMap = new Map()) {
 }
 
 module.exports = {
-  TYPES, NAME_RE, PREV_RE, LEGACY_RE, ILLEGAL_RE, MONTH_RE, nowStamp, parseName,
+  TYPES, NAME_RE, PREV_RE, COLON_RE, LEGACY_RE, ILLEGAL_RE, MONTH_RE, nowStamp, parseName,
   convertPrevName, buildName, checkSegment, assertDir, listArchives, indexPath,
   findSameModule, readLegacyMap, buildIndexContent, writeIndex, resolveDir
 }
