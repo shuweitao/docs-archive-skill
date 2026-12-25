@@ -96,9 +96,9 @@ if (appendTarget) {
 }
 
 // 按月份子目录归档：docs/YYYY-MM/
-const monthDir = path.join(dir, `${stamp.slice(0, 4)}-${stamp.slice(4, 6)}`)
+const monthDir = path.join(dir, stamp.slice(0, 7))
 
-// 时间戳定长 16 字符，同秒冲突追加 -02/-03，保证前缀仍可排序
+// 时间戳定长 19 字符（YYYY-MM-DD_HH:MM:SS），同秒冲突追加 -02/-03，保证前缀仍可排序
 let seq = ''
 let name = lib.buildName({ stamp, seq, type, module: moduleName, topic })
 if (fs.existsSync(path.join(monthDir, name))) {

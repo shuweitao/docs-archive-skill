@@ -49,7 +49,8 @@ for (const file of targets) {
   if (base === 'INDEX.md') { results.push({ level: 'SKIP', file: base, msg: '索引文件本身不校验' }); continue }
   const info = lib.parseName(base)
   if (!info) {
-    if (lib.LEGACY_RE.test(base)) results.push({ level: 'FAIL', file: base, msg: '旧命名未迁移，应为 YYYYMMDD-HHMMSS_类型_模块_主题.md' })
+    if (lib.PREV_RE.test(base)) results.push({ level: 'FAIL', file: base, msg: '上一版命名未迁移（YYYYMMDD-HHMMSS），跑 rename-legacy.cjs 转成新格式' })
+    else if (lib.LEGACY_RE.test(base)) results.push({ level: 'FAIL', file: base, msg: '旧命名未迁移，应为 YYYY-MM-DD_HH:MM:SS_类型_模块_主题.md' })
     else results.push({ level: 'SKIP', file: base, msg: '非归档文档（如提示词、外部指南），不参与校验' })
     continue
   }

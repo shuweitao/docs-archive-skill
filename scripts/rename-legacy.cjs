@@ -5,7 +5,7 @@ const path = require('path')
 const { execSync } = require('child_process')
 const lib = require('./lib.cjs')
 
-// 旧名 -> 新名三段。旧名无法自动断句，故默认空表，用 --json 传入映射：
+// 14 位旧名 -> 新名三段。旧名无法自动断句，故默认空表，用 --json 传入映射：
 // {
 //   "20250101120000-用户中心-登录态续期.md": { "type": "对接", "module": "用户中心", "topic": "登录态续期" }
 // }
@@ -35,7 +35,18 @@ if (args.json) {
   mapping = { ...mapping, ...extra }
 }
 
-const legacyFiles = fs.readdirSync(dir).filter((f) => lib.LEGACY_RE.test(f))
+// 扫描根目录与月份子目录：月份目录内文件进月份目录，根目录文件按时间戳月份归档
+const candidates = []
+for (const name of fs.readdirSync(dir)) {
+  const full = path.join(dir, name)
+  const stat = fs.statSync(full)
+  if (stat.isDirectory() && lib.MONTH_RE.test(name)) {
+    for (const f of fs.readdirSync(full)) candidates.push({ base: f, from: `${name}/${f}` })
+  } else if (stat.isFile()) {
+    candidates.push({ base: name, from: name })
+  }
+}
+const legacyFiles = candidates.filter(({ base }) => lib.LEGACY_RE.test(base) || lib.PREV_RE.test(base))
 if (!legacyFiles.length) {
   console.log('没有需要迁移的旧命名文件')
   process.exit(0)
@@ -43,10 +54,19 @@ if (!legacyFiles.length) {
 
 const pairs = []
 const unknown = []
-for (const base of legacyFiles) {
-  const stamp = `${base.slice(0, 8)}-${base.slice(8, 14)}`
+for (const { base, from } of legacyFiles) {
+  // 上一版命名（YYYYMMDD-HHMMSS）可直接转换，无需映射
+  const prev = lib.convertPrevName(base)
+  if (prev) {
+    const target = lib.buildName({ ...prev })
+    pairs.push({ from, to: `${prev.stamp.slice(0, 7)}/${target}` })
+    continue
+  }
+  // 14 位旧命名需要三段映射
+  const time = base.slice(0, 14)
   const meta = mapping[base]
   if (!meta) { unknown.push(base); continue }
+  const stamp = `${time.slice(0, 4)}-${time.slice(4, 6)}-${time.slice(6, 8)}_${time.slice(8, 10)}:${time.slice(10, 12)}:${time.slice(12, 14)}`
   const target = lib.buildName({ stamp, seq: '', ...meta })
   const errors = []
   lib.checkSegment('module', meta.module, 2, 12, errors)
@@ -54,7 +74,7 @@ for (const base of legacyFiles) {
   if (!lib.TYPES.includes(meta.type)) errors.push(`类型非法：${meta.type}`)
   if (errors.length) { console.error(`✗ ${base}\n  ${errors.join('；')}`); process.exitCode = 1; continue }
   // 迁移后按时间戳月份放入 YYYY-MM 子目录
-  pairs.push({ from: base, to: `${stamp.slice(0, 4)}-${stamp.slice(4, 6)}/${target}` })
+  pairs.push({ from, to: `${stamp.slice(0, 7)}/${target}` })
 }
 
 for (const p of pairs) console.log(`${dryRun ? '[dry-run] ' : ''}${p.from}\n        -> ${p.to}`)

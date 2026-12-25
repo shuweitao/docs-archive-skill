@@ -8,7 +8,7 @@ Turn AI coding sessions into a searchable, time-ordered docs tree.
 
 ```bash
 node scripts/new-archive.cjs --type 对接 --module 用户中心 --topic 登录态续期接口
-# docs/2026-11/20261111-145503_对接_用户中心_登录态续期接口.md
+# docs/2026-11/2026-11-11_14:55:03_对接_用户中心_登录态续期接口.md
 ```
 
 ## 为什么
@@ -28,20 +28,20 @@ AI 会话产出的方案、接口对接、排查结论大多是「一次性文�
 ## 命名规则
 
 ```
-docs/YYYY-MM/YYYYMMDD-HHMMSS_类型_模块_主题.md
-     └ 月份目录 ┘└─ 定长 16 字 ─┘ └类型┘ └─模块─┘ └─── 主题 ───┘
+docs/YYYY-MM/YYYY-MM-DD_HH:MM:SS_类型_模块_主题.md
+     └ 月份目录 ┘└── 定长 19 字 ──┘ └类型┘ └─模块─┘ └─── 主题 ───┘
 ```
 
 正则：
 
 ```regex
-^(\d{8})-(\d{6})(?:-(\d{2}))?_(需求|方案|对接|改造|排查|复盘)_([^_]{2,12})_([^_]{2,40})\.md$
+^(\d{4})-(\d{2})-(\d{2})_(\d{2}):(\d{2}):(\d{2})(?:-(\d{2}))?_(需求|方案|对接|改造|排查|复盘)_([^_]{2,12})_([^_]{2,40})\.md$
 ```
 
 | 段 | 规则 |
 | --- | --- |
 | 月份目录 | `YYYY-MM`，取归档时间戳的年月，脚本自动创建；`check-archive` 校验文件所在月份与时间戳一致 |
-| 时间 | 本地时区，`YYYYMMDD-HHMMSS`，**定长 16 字符**，保证字典序 = 时间序 |
+| 时间 | 本地时区，`YYYY-MM-DD_HH:MM:SS`，**定长 19 字符**，保证字典序 = 时间序 |
 | 类型 | 固定 6 类，2 字：`需求` `方案` `对接` `改造` `排查` `复盘` |
 | 模块 | 2–12 字，业务模块短名 |
 | 主题 | 2–40 字，具体改动点，禁止「记录」「修改」「相关」等空词 |
@@ -57,7 +57,9 @@ docs/YYYY-MM/YYYYMMDD-HHMMSS_类型_模块_主题.md
 | 排查 | 问题定位到根因 |
 | 复盘 | 事后经验沉淀 |
 
-分隔符只用 `_`，因为模块和主题内部经常出现 `-`（如 `规则中心V3.10`），混用会产生歧义。同秒多篇追加 `-02`、`-03`，序号在 `_` 之前，前缀仍定长。
+日期与时间之间、时间与类型之间用 `_`，日期内用 `-`、时间内用 `:`；模块和主题内部允许 `-`（如 `规则中心V3.10`）。同秒多篇追加 `-02`、`-03`，序号在 `_` 之前，前缀仍定长。
+
+> 注意：`: ` 是 Windows 文件名保留字符，Windows 上无法创建带 `:` 的文件；Windows 环境需改用分支/容器或替换为 `-`。
 
 ## 快速开始
 
@@ -78,11 +80,11 @@ cd <your-project>
 # 生成骨架，默认写入 ./docs/YYYY-MM/
 node ~/.local/share/docs-archive/scripts/new-archive.cjs \
   --type 对接 --module 用户中心 --topic 登录态续期接口
-# docs/2026-11/20261111-145503_对接_用户中心_登录态续期接口.md
+# docs/2026-11/2026-11-11_14:55:03_对接_用户中心_登录态续期接口.md
 
 # 补全正文后校验
 node ~/.local/share/docs-archive/scripts/check-archive.cjs \
-  docs/2026-11/20261111-145503_对接_用户中心_登录态续期接口.md
+  docs/2026-11/2026-11-11_14:55:03_对接_用户中心_登录态续期接口.md
 ```
 
 零依赖，不用 `npm install`，不需要 `package.json`。
@@ -159,9 +161,9 @@ node scripts/rename-legacy.cjs                    # 执行（git mv 保留历史
 node scripts/rename-legacy.cjs --json mapping.json
 ```
 
-把旧格式 `YYYYMMDDHHMMSS-模块-主题.md` 迁移到新命名：
+把旧格式 `YYYYMMDDHHMMSS-模块-主题.md` 以及上一版 `YYYYMMDD-HHMMSS_类型_模块_主题.md` 迁移到新命名：
 
-- 只重排字段，**保留原时间戳**，因此排序不变
+- 只重排字段，**保留原时间戳**，因此排序不变；上一版命名（`YYYYMMDD-HHMMSS`）可直接转换，无需映射
 - 按时间戳年月放入 `YYYY-MM/` 子目录
 - 已纳入 git 时用 `git mv`，否则回退 `fs.renameSync`
 - 旧名无法自动断句，用 `--json` 补映射：
@@ -197,7 +199,7 @@ node scripts/rename-legacy.cjs --json mapping.json
 ```markdown
 # <模块>：<主题>
 
-- 时间：YYYYMMDD-HHMMSS
+- 时间：YYYY-MM-DD_HH:MM:SS
 - 类型：<类型>　模块：<模块>　主题：<主题>
 - 分支：<git 分支>
 
@@ -216,7 +218,7 @@ node scripts/rename-legacy.cjs --json mapping.json
 
 - **禁用 `toISOString()`**：它返回 UTC，会让时间戳整体偏移 8 小时，直接破坏时间顺序。脚本用本地时间手工拼 `padStart(2, '0')`。
 - **脚本后缀 `.cjs`**：项目 `package.json` 若含 `"type": "module"`，同目录的 `.js` 会被当 ESM 执行，`require` 直接报错。`.cjs` 强制 CommonJS，与所在项目无关。
-- **时间戳定长**：`20261111-113034` 固定 16 字符，任何区域设置下字典序都等于时间序；14 位连写既不可读也没有额外好处。
+- **时间戳定长**：`2026-11-11_11:30:34` 固定 19 字符，任何区域设置下字典序都等于时间序；14 位连写既不可读也没有额外好处。
 - **占位符只认模板的 6 个**：早期用 `{{\S+}}` 匹配，会把文档正文里的 Vue 插值 `{{ item.tagName }}` 误判为未替换。
 - **mtime 偏差阈值放到 30 天**：文档持续迭代时 mtime 必然比时间戳新，阈值太小会天天告警。
 - **按月份分子目录存放**：归档先按 `YYYY-MM/` 分目录，解决文件一多难翻的问题；月份取自文件名时间戳，`check-archive` 校验两者一致。
@@ -244,7 +246,8 @@ docs-archive/
 ## 兼容性
 
 - Node.js ≥ 16（用到 `fs.rmSync`、可选链），无第三方依赖，无 `package.json`
-- 文件名含中文，Windows / macOS / Linux 均适用；`rename-legacy.cjs` 的 `git mv` 分支在 Windows 上需 git 可用，否则自动回退 `fs.renameSync`
+- 文件名含中文；`rename-legacy.cjs` 的 `git mv` 分支在 Windows 上需 git 可用，否则自动回退 `fs.renameSync`
+- 文件名含 `:`，**Windows 文件系统不支持**该字符，Windows 环境无法检出/创建；如需 Windows 使用，请将时间分隔符改为 `-`
 - 时区按运行机器的本地时区，多机器协作时建议统一时区或直接用 CI 生成
 
 ## License
